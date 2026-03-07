@@ -489,7 +489,7 @@ export default function EventForm({ mode, eventId, initialData }: EventFormProps
         ) : (
           <div className="space-y-3">
             {formValues.coordinators.map((coordinator, index) => (
-              <div key={`${coordinator.name}-${index}`} className="grid gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3 md:grid-cols-[1fr_1fr_auto]">
+              <div key={index} className="grid gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3 md:grid-cols-[1fr_1fr_auto]">
                 <input
                   value={coordinator.name}
                   onChange={(event) => updateCoordinator(index, "name", event.target.value)}
