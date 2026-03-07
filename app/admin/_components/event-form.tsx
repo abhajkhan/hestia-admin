@@ -1,0 +1,460 @@
+"use client";
+
+import {
+  CldUploadWidget,
+  type CloudinaryUploadWidgetInfo,
+  type CloudinaryUploadWidgetResults,
+} from "next-cloudinary";
+import { ImagePlus, Loader2, Plus, Trash2 } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { type FormEvent, useMemo, useState } from "react";
+import {
+  EVENT_CATEGORIES,
+  type EventCategory,
+  type EventCoordinatorInput,
+  type EventInput,
+} from "@/lib/event-constants";
+
+type EventFormMode = "create" | "edit";
+
+interface EventFormProps {
+  mode: EventFormMode;
+  eventId?: string;
+  initialData?: Partial<EventInput>;
+}
+
+const DEFAULT_COORDINATOR: EventCoordinatorInput = {
+  name: "",
+  phone: "",
+};
+
+const DEFAULT_FORM_VALUES: EventInput = {
+  slug: "",
+  title: "",
+  tagline: "",
+  description: "",
+  image: "",
+  date: "",
+  time: "",
+  venue: "",
+  regFee: "",
+  prizePool: "",
+  registrationLink: "",
+  instagram: "",
+  coordinators: [],
+  category: EVENT_CATEGORIES[0],
+};
+
+function normalizeString(value: string | null | undefined) {
+  return (value ?? "").trim();
+}
+
+function mapInitialData(initialData?: Partial<EventInput>): EventInput {
+  if (!initialData) {
+    return DEFAULT_FORM_VALUES;
+  }
+
+  return {
+    ...DEFAULT_FORM_VALUES,
+    ...initialData,
+    category: (initialData.category as EventCategory | undefined) ?? EVENT_CATEGORIES[0],
+    coordinators: Array.isArray(initialData.coordinators)
+      ? initialData.coordinators.map((coordinator) => ({
+          name: coordinator.name ?? "",
+          phone: coordinator.phone ?? "",
+        }))
+      : [],
+  };
+}
+
+export default function EventForm({ mode, eventId, initialData }: EventFormProps) {
+  const router = useRouter();
+  const uploadPreset = process.env.NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET;
+
+  const [formValues, setFormValues] = useState<EventInput>(() => mapInitialData(initialData));
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const submitButtonLabel = useMemo(() => {
+    if (isSubmitting) {
+      return mode === "create" ? "Creating..." : "Saving...";
+    }
+
+    return mode === "create" ? "Create Event" : "Save Changes";
+  }, [isSubmitting, mode]);
+
+  function updateField<K extends keyof EventInput>(field: K, value: EventInput[K]) {
+    setFormValues((previous) => ({
+      ...previous,
+      [field]: value,
+    }));
+  }
+
+  function addCoordinator() {
+    setFormValues((previous) => ({
+      ...previous,
+      coordinators: [...previous.coordinators, { ...DEFAULT_COORDINATOR }],
+    }));
+  }
+
+  function removeCoordinator(index: number) {
+    setFormValues((previous) => ({
+      ...previous,
+      coordinators: previous.coordinators.filter((_, coordinatorIndex) => coordinatorIndex !== index),
+    }));
+  }
+
+  function updateCoordinator(index: number, field: keyof EventCoordinatorInput, value: string) {
+    setFormValues((previous) => ({
+      ...previous,
+      coordinators: previous.coordinators.map((coordinator, coordinatorIndex) => {
+        if (coordinatorIndex !== index) return coordinator;
+
+        return {
+          ...coordinator,
+          [field]: value,
+        };
+      }),
+    }));
+  }
+
+  function handleUploadSuccess(result: CloudinaryUploadWidgetResults) {
+    const info = result.info;
+
+    if (!info || typeof info !== "object") {
+      return;
+    }
+
+    const secureUrl = (info as CloudinaryUploadWidgetInfo & { secure_url?: string }).secure_url;
+
+    if (secureUrl) {
+      updateField("image", secureUrl);
+    }
+  }
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError(null);
+
+    const payload: EventInput = {
+      slug: normalizeString(formValues.slug),
+      title: normalizeString(formValues.title),
+      tagline: normalizeString(formValues.tagline),
+      description: normalizeString(formValues.description),
+      image: normalizeString(formValues.image),
+      date: normalizeString(formValues.date),
+      time: normalizeString(formValues.time),
+      venue: normalizeString(formValues.venue),
+      regFee: normalizeString(formValues.regFee),
+      prizePool: normalizeString(formValues.prizePool ?? ""),
+      registrationLink: normalizeString(formValues.registrationLink),
+      instagram: normalizeString(formValues.instagram),
+      coordinators: formValues.coordinators
+        .map((coordinator) => ({
+          name: normalizeString(coordinator.name),
+          phone: normalizeString(coordinator.phone),
+        }))
+        .filter((coordinator) => coordinator.name && coordinator.phone),
+      category: formValues.category,
+    };
+
+    if (!payload.slug || !payload.title || !payload.description || !payload.image || !payload.date) {
+      setError("Please fill all required fields and upload an image.");
+      return;
+    }
+
+    if (mode === "edit" && !eventId) {
+      setError("Missing event ID for update.");
+      return;
+    }
+
+    setIsSubmitting(true);
+
+    try {
+      const endpoint = mode === "create" ? "/api/events" : `/api/events/${eventId}`;
+      const method = mode === "create" ? "POST" : "PUT";
+
+      const response = await fetch(endpoint, {
+        method,
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(payload),
+      });
+
+      if (!response.ok) {
+        const responseBody = (await response.json().catch(() => null)) as
+          | { error?: string }
+          | null;
+
+        throw new Error(responseBody?.error ?? "Request failed");
+      }
+
+      router.push("/admin/dashboard");
+      router.refresh();
+    } catch (requestError) {
+      const message = requestError instanceof Error ? requestError.message : "Something went wrong";
+      setError(message);
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-8">
+      <section className="grid gap-6 rounded-xl border border-slate-200 bg-white p-6 shadow-sm md:grid-cols-2">
+        <label className="space-y-2">
+          <span className="text-sm font-medium text-slate-700">Title *</span>
+          <input
+            required
+            value={formValues.title}
+            onChange={(event) => updateField("title", event.target.value)}
+            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none ring-cyan-300 transition focus:border-cyan-500 focus:ring-2"
+            placeholder="Robo Race"
+          />
+        </label>
+
+        <label className="space-y-2">
+          <span className="text-sm font-medium text-slate-700">Slug *</span>
+          <input
+            required
+            value={formValues.slug}
+            onChange={(event) => updateField("slug", event.target.value)}
+            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none ring-cyan-300 transition focus:border-cyan-500 focus:ring-2"
+            placeholder="robo-race"
+          />
+        </label>
+
+        <label className="space-y-2 md:col-span-2">
+          <span className="text-sm font-medium text-slate-700">Tagline</span>
+          <input
+            value={formValues.tagline}
+            onChange={(event) => updateField("tagline", event.target.value)}
+            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none ring-cyan-300 transition focus:border-cyan-500 focus:ring-2"
+            placeholder="Build fast. Think faster."
+          />
+        </label>
+
+        <label className="space-y-2 md:col-span-2">
+          <span className="text-sm font-medium text-slate-700">Description *</span>
+          <textarea
+            required
+            value={formValues.description}
+            onChange={(event) => updateField("description", event.target.value)}
+            rows={5}
+            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none ring-cyan-300 transition focus:border-cyan-500 focus:ring-2"
+            placeholder="Describe the event format, rounds, and key details."
+          />
+        </label>
+
+        <label className="space-y-2">
+          <span className="text-sm font-medium text-slate-700">Category *</span>
+          <select
+            value={formValues.category}
+            onChange={(event) => updateField("category", event.target.value as EventCategory)}
+            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none ring-cyan-300 transition focus:border-cyan-500 focus:ring-2"
+          >
+            {EVENT_CATEGORIES.map((category) => (
+              <option key={category} value={category}>
+                {category}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <label className="space-y-2">
+          <span className="text-sm font-medium text-slate-700">Date *</span>
+          <input
+            required
+            value={formValues.date}
+            onChange={(event) => updateField("date", event.target.value)}
+            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none ring-cyan-300 transition focus:border-cyan-500 focus:ring-2"
+            placeholder="2026-04-15"
+          />
+        </label>
+
+        <label className="space-y-2">
+          <span className="text-sm font-medium text-slate-700">Time</span>
+          <input
+            value={formValues.time}
+            onChange={(event) => updateField("time", event.target.value)}
+            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none ring-cyan-300 transition focus:border-cyan-500 focus:ring-2"
+            placeholder="10:00 AM"
+          />
+        </label>
+
+        <label className="space-y-2">
+          <span className="text-sm font-medium text-slate-700">Venue</span>
+          <input
+            value={formValues.venue}
+            onChange={(event) => updateField("venue", event.target.value)}
+            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none ring-cyan-300 transition focus:border-cyan-500 focus:ring-2"
+            placeholder="Main Auditorium"
+          />
+        </label>
+
+        <label className="space-y-2">
+          <span className="text-sm font-medium text-slate-700">Registration Fee</span>
+          <input
+            value={formValues.regFee}
+            onChange={(event) => updateField("regFee", event.target.value)}
+            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none ring-cyan-300 transition focus:border-cyan-500 focus:ring-2"
+            placeholder="Rs. 200"
+          />
+        </label>
+
+        <label className="space-y-2">
+          <span className="text-sm font-medium text-slate-700">Prize Pool</span>
+          <input
+            value={formValues.prizePool ?? ""}
+            onChange={(event) => updateField("prizePool", event.target.value)}
+            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none ring-cyan-300 transition focus:border-cyan-500 focus:ring-2"
+            placeholder="Rs. 10,000"
+          />
+        </label>
+
+        <label className="space-y-2">
+          <span className="text-sm font-medium text-slate-700">Registration Link</span>
+          <input
+            value={formValues.registrationLink}
+            onChange={(event) => updateField("registrationLink", event.target.value)}
+            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none ring-cyan-300 transition focus:border-cyan-500 focus:ring-2"
+            placeholder="https://example.com/register"
+          />
+        </label>
+
+        <label className="space-y-2">
+          <span className="text-sm font-medium text-slate-700">Instagram</span>
+          <input
+            value={formValues.instagram}
+            onChange={(event) => updateField("instagram", event.target.value)}
+            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none ring-cyan-300 transition focus:border-cyan-500 focus:ring-2"
+            placeholder="https://instagram.com/yourfest"
+          />
+        </label>
+      </section>
+
+      <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-base font-semibold text-slate-900">Event Poster</h2>
+            <p className="text-sm text-slate-600">Upload to Cloudinary and save the secure URL.</p>
+          </div>
+
+          {uploadPreset ? (
+            <CldUploadWidget uploadPreset={uploadPreset} onSuccess={handleUploadSuccess}>
+              {({ open }) => (
+                <button
+                  type="button"
+                  onClick={() => open?.()}
+                  className="inline-flex items-center gap-2 rounded-lg border border-cyan-200 bg-cyan-50 px-3 py-2 text-sm font-medium text-cyan-700 transition hover:border-cyan-300 hover:bg-cyan-100"
+                >
+                  <ImagePlus className="h-4 w-4" />
+                  Upload Image
+                </button>
+              )}
+            </CldUploadWidget>
+          ) : (
+            <button
+              type="button"
+              disabled
+              className="inline-flex cursor-not-allowed items-center gap-2 rounded-lg border border-slate-200 bg-slate-100 px-3 py-2 text-sm font-medium text-slate-500"
+            >
+              <ImagePlus className="h-4 w-4" />
+              Upload Image
+            </button>
+          )}
+        </div>
+
+        {!uploadPreset ? (
+          <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-700">
+            Add <code>NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET</code> in `.env.local` to enable uploads.
+          </p>
+        ) : null}
+
+        <label className="space-y-2">
+          <span className="text-sm font-medium text-slate-700">Image URL *</span>
+          <input
+            required
+            value={formValues.image}
+            onChange={(event) => updateField("image", event.target.value)}
+            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none ring-cyan-300 transition focus:border-cyan-500 focus:ring-2"
+            placeholder="https://res.cloudinary.com/..."
+          />
+        </label>
+
+        {formValues.image ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={formValues.image}
+            alt="Event preview"
+            className="h-44 w-full rounded-lg border border-slate-200 object-cover"
+          />
+        ) : null}
+      </section>
+
+      <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+        <div className="flex items-center justify-between">
+          <div>
+            <h2 className="text-base font-semibold text-slate-900">Coordinators</h2>
+            <p className="text-sm text-slate-600">Add one or more event coordinators (name + phone).</p>
+          </div>
+
+          <button
+            type="button"
+            onClick={addCoordinator}
+            className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 transition hover:border-slate-400 hover:text-slate-900"
+          >
+            <Plus className="h-4 w-4" />
+            Add Coordinator
+          </button>
+        </div>
+
+        {formValues.coordinators.length === 0 ? (
+          <p className="rounded-lg border border-dashed border-slate-300 bg-slate-50 px-3 py-4 text-sm text-slate-600">
+            No coordinators added yet.
+          </p>
+        ) : (
+          <div className="space-y-3">
+            {formValues.coordinators.map((coordinator, index) => (
+              <div key={`${coordinator.name}-${index}`} className="grid gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3 md:grid-cols-[1fr_1fr_auto]">
+                <input
+                  value={coordinator.name}
+                  onChange={(event) => updateCoordinator(index, "name", event.target.value)}
+                  className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none ring-cyan-300 transition focus:border-cyan-500 focus:ring-2"
+                  placeholder="Coordinator name"
+                />
+                <input
+                  value={coordinator.phone}
+                  onChange={(event) => updateCoordinator(index, "phone", event.target.value)}
+                  className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none ring-cyan-300 transition focus:border-cyan-500 focus:ring-2"
+                  placeholder="Phone number"
+                />
+                <button
+                  type="button"
+                  onClick={() => removeCoordinator(index)}
+                  className="inline-flex items-center justify-center rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm font-medium text-red-700 transition hover:border-red-300 hover:bg-red-100"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {error ? (
+        <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>
+      ) : null}
+
+      <button
+        type="submit"
+        disabled={isSubmitting}
+        className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
+      >
+        {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+        {submitButtonLabel}
+      </button>
+    </form>
+  );
+}
