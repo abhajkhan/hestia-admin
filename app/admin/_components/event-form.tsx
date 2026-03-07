@@ -44,6 +44,57 @@ function normalizeString(value: string | null | undefined) {
   return (value ?? "").trim();
 }
 
+const ISO_DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
+const TWENTY_FOUR_HOUR_TIME_REGEX = /^([01]\d|2[0-3]):([0-5]\d)$/;
+const TWELVE_HOUR_TIME_REGEX = /^(1[0-2]|0?[1-9]):([0-5]\d)\s*([APap][Mm])$/;
+
+function toDateInputValue(value: string | null | undefined) {
+  const normalized = normalizeString(value);
+
+  if (!normalized) {
+    return "";
+  }
+
+  if (ISO_DATE_REGEX.test(normalized)) {
+    return normalized;
+  }
+
+  const parsedDate = new Date(normalized);
+
+  if (Number.isNaN(parsedDate.getTime())) {
+    return "";
+  }
+
+  return parsedDate.toISOString().slice(0, 10);
+}
+
+function toTimeInputValue(value: string | null | undefined) {
+  const normalized = normalizeString(value);
+
+  if (!normalized) {
+    return "";
+  }
+
+  const twentyFourHourMatch = normalized.match(TWENTY_FOUR_HOUR_TIME_REGEX);
+  if (twentyFourHourMatch) {
+    return `${twentyFourHourMatch[1]}:${twentyFourHourMatch[2]}`;
+  }
+
+  const twelveHourMatch = normalized.match(TWELVE_HOUR_TIME_REGEX);
+  if (twelveHourMatch) {
+    let hour = Number(twelveHourMatch[1]) % 12;
+    const isPm = twelveHourMatch[3].toLowerCase() === "pm";
+
+    if (isPm) {
+      hour += 12;
+    }
+
+    return `${hour.toString().padStart(2, "0")}:${twelveHourMatch[2]}`;
+  }
+
+  return "";
+}
+
 function mapInitialData(initialData?: Partial<EventInput>): EventInput {
   if (!initialData) {
     return DEFAULT_FORM_VALUES;
@@ -52,6 +103,8 @@ function mapInitialData(initialData?: Partial<EventInput>): EventInput {
   return {
     ...DEFAULT_FORM_VALUES,
     ...initialData,
+    date: toDateInputValue(initialData.date),
+    time: toTimeInputValue(initialData.time),
     category: (initialData.category as EventCategory | undefined) ?? EVENT_CATEGORIES[0],
     coordinators: Array.isArray(initialData.coordinators)
       ? initialData.coordinators.map((coordinator) => ({
@@ -335,20 +388,21 @@ export default function EventForm({ mode, eventId, initialData }: EventFormProps
           <span className="text-sm font-medium text-slate-700">Date *</span>
           <input
             required
+            type="date"
             value={formValues.date}
             onChange={(event) => updateField("date", event.target.value)}
             className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none ring-cyan-300 transition focus:border-cyan-500 focus:ring-2"
-            placeholder="2026-04-15"
           />
         </label>
 
         <label className="space-y-2">
           <span className="text-sm font-medium text-slate-700">Time</span>
           <input
+            type="time"
+            step={60}
             value={formValues.time}
             onChange={(event) => updateField("time", event.target.value)}
             className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none ring-cyan-300 transition focus:border-cyan-500 focus:ring-2"
-            placeholder="10:00 AM"
           />
         </label>
 
