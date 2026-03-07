@@ -109,9 +109,9 @@ function mapInitialData(initialData?: Partial<EventInput>): EventInput {
     category: (initialData.category as EventCategory | undefined) ?? EVENT_CATEGORIES[0],
     coordinators: Array.isArray(initialData.coordinators)
       ? initialData.coordinators.map((coordinator) => ({
-          name: coordinator.name ?? "",
-          phone: coordinator.phone ?? "",
-        }))
+        name: coordinator.name ?? "",
+        phone: coordinator.phone ?? "",
+      }))
       : [],
   };
 }
@@ -576,14 +576,12 @@ export default function EventForm({ mode, eventId, initialData }: EventFormProps
       ) : null}
 
       <div className="flex flex-wrap items-center gap-2">
-        {mode === "edit" ? (
-          <Link
-            href={cancelHref}
-            className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 transition hover:border-slate-400 hover:text-slate-900"
-          >
-            Cancel
-          </Link>
-        ) : null}
+        <Link
+          href={cancelHref}
+          className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 transition hover:border-slate-400 hover:text-slate-900"
+        >
+          Cancel
+        </Link>
 
         <button
           type="submit"
