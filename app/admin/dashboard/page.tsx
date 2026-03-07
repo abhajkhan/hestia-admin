@@ -1,4 +1,4 @@
-import { CalendarDays, MapPin, PencilLine, PlusCircle } from "lucide-react";
+import { CalendarDays, Eye, MapPin, PencilLine, PlusCircle } from "lucide-react";
 import Link from "next/link";
 import DeleteEventButton from "@/app/admin/_components/delete-event-button";
 import { connectToDatabase } from "@/lib/mongodb";
@@ -76,19 +76,26 @@ export default async function DashboardPage() {
                   </td>
                   <td className="px-4 py-3 text-sm text-slate-700">{event.category}</td>
                   <td className="px-4 py-3 text-sm text-slate-700">
-                    <div className="space-y-1">
-                      <p className="inline-flex items-center gap-1">
+                    <div className="space-y-1.5">
+                      <div className="flex items-center gap-1.5">
                         <CalendarDays className="h-3.5 w-3.5 text-slate-500" />
-                        {event.date}
-                      </p>
-                      <p className="inline-flex items-center gap-1 text-slate-500">
+                        <span>{event.date}</span>
+                      </div>
+                      <div className="flex items-center gap-1.5 text-slate-500">
                         <MapPin className="h-3.5 w-3.5" />
-                        {event.venue || "Venue TBD"}
-                      </p>
+                        <span>{event.venue || "Venue TBD"}</span>
+                      </div>
                     </div>
                   </td>
                   <td className="px-4 py-3 text-right">
                     <div className="inline-flex items-center gap-2">
+                      <Link
+                        href={`/admin/events/${event.id}`}
+                        className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:border-slate-400 hover:text-slate-900"
+                      >
+                        <Eye className="h-3.5 w-3.5" />
+                        View
+                      </Link>
                       <Link
                         href={`/admin/events/${event.id}/edit`}
                         className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:border-slate-400 hover:text-slate-900"
