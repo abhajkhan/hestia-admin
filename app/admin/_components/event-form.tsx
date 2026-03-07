@@ -1,6 +1,7 @@
 "use client";
 
 import { ImagePlus, Loader2, Plus, Trash2 } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type ChangeEvent, type FormEvent, useEffect, useMemo, useState } from "react";
 import {
@@ -178,6 +179,7 @@ export default function EventForm({ mode, eventId, initialData }: EventFormProps
 
     return mode === "create" ? "Create Event" : "Save Changes";
   }, [isSubmitting, mode]);
+  const cancelHref = mode === "edit" && eventId ? `/admin/events/${eventId}` : "/admin/dashboard";
 
   const previewImageSource = selectedImagePreviewUrl ?? formValues.image;
 
@@ -573,14 +575,25 @@ export default function EventForm({ mode, eventId, initialData }: EventFormProps
         <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>
       ) : null}
 
-      <button
-        type="submit"
-        disabled={isSubmitting}
-        className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
-      >
-        {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-        {submitButtonLabel}
-      </button>
+      <div className="flex flex-wrap items-center gap-2">
+        {mode === "edit" ? (
+          <Link
+            href={cancelHref}
+            className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 transition hover:border-slate-400 hover:text-slate-900"
+          >
+            Cancel
+          </Link>
+        ) : null}
+
+        <button
+          type="submit"
+          disabled={isSubmitting}
+          className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+          {submitButtonLabel}
+        </button>
+      </div>
     </form>
   );
 }
