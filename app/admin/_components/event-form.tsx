@@ -1,13 +1,8 @@
 "use client";
 
-import {
-  CldUploadWidget,
-  type CloudinaryUploadWidgetInfo,
-  type CloudinaryUploadWidgetResults,
-} from "next-cloudinary";
 import { ImagePlus, Loader2, Plus, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { type FormEvent, useMemo, useState } from "react";
+import { type ChangeEvent, type FormEvent, useEffect, useMemo, useState } from "react";
 import {
   EVENT_CATEGORIES,
   type EventCategory,
@@ -67,13 +62,61 @@ function mapInitialData(initialData?: Partial<EventInput>): EventInput {
   };
 }
 
+type CloudinaryUploadResponse = {
+  secure_url?: string;
+  error?: {
+    message?: string;
+  };
+};
+
+async function uploadImageToCloudinary(
+  file: File,
+  cloudName: string,
+  uploadPreset: string,
+) {
+  const formData = new FormData();
+  formData.append("file", file);
+  formData.append("upload_preset", uploadPreset);
+
+  const response = await fetch(`https://api.cloudinary.com/v1_1/${cloudName}/image/upload`, {
+    method: "POST",
+    body: formData,
+  });
+
+  const responseBody = (await response.json().catch(() => null)) as CloudinaryUploadResponse | null;
+
+  if (!response.ok || !responseBody?.secure_url) {
+    throw new Error(responseBody?.error?.message ?? "Failed to upload image to Cloudinary.");
+  }
+
+  return responseBody.secure_url;
+}
+
 export default function EventForm({ mode, eventId, initialData }: EventFormProps) {
   const router = useRouter();
+  const cloudName = process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME;
   const uploadPreset = process.env.NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET;
+  const isCloudinaryConfigured = Boolean(cloudName && uploadPreset);
 
   const [formValues, setFormValues] = useState<EventInput>(() => mapInitialData(initialData));
+  const [selectedImageFile, setSelectedImageFile] = useState<File | null>(null);
+  const [selectedImagePreviewUrl, setSelectedImagePreviewUrl] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!selectedImageFile) {
+      setSelectedImagePreviewUrl(null);
+      return;
+    }
+
+    const objectUrl = URL.createObjectURL(selectedImageFile);
+    setSelectedImagePreviewUrl(objectUrl);
+
+    return () => {
+      URL.revokeObjectURL(objectUrl);
+    };
+  }, [selectedImageFile]);
 
   const submitButtonLabel = useMemo(() => {
     if (isSubmitting) {
@@ -82,6 +125,8 @@ export default function EventForm({ mode, eventId, initialData }: EventFormProps
 
     return mode === "create" ? "Create Event" : "Save Changes";
   }, [isSubmitting, mode]);
+
+  const previewImageSource = selectedImagePreviewUrl ?? formValues.image;
 
   function updateField<K extends keyof EventInput>(field: K, value: EventInput[K]) {
     setFormValues((previous) => ({
@@ -118,18 +163,9 @@ export default function EventForm({ mode, eventId, initialData }: EventFormProps
     }));
   }
 
-  function handleUploadSuccess(result: CloudinaryUploadWidgetResults) {
-    const info = result.info;
-
-    if (!info || typeof info !== "object") {
-      return;
-    }
-
-    const secureUrl = (info as CloudinaryUploadWidgetInfo & { secure_url?: string }).secure_url;
-
-    if (secureUrl) {
-      updateField("image", secureUrl);
-    }
+  function handleImageSelection(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0] ?? null;
+    setSelectedImageFile(file);
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -158,8 +194,8 @@ export default function EventForm({ mode, eventId, initialData }: EventFormProps
       category: formValues.category,
     };
 
-    if (!payload.slug || !payload.title || !payload.description || !payload.image || !payload.date) {
-      setError("Please fill all required fields and upload an image.");
+    if (!payload.slug || !payload.title || !payload.description || !payload.date) {
+      setError("Please fill all required fields.");
       return;
     }
 
@@ -168,9 +204,42 @@ export default function EventForm({ mode, eventId, initialData }: EventFormProps
       return;
     }
 
+    if (selectedImageFile && (!cloudName || !uploadPreset)) {
+      setError(
+        "Cloudinary is not configured. Add NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME and NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET.",
+      );
+      return;
+    }
+
+    if (mode === "create" && !selectedImageFile && !payload.image) {
+      if (!isCloudinaryConfigured) {
+        setError(
+          "Cloudinary is not configured. Add NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME and NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET.",
+        );
+      } else {
+        setError("Please select an event image.");
+      }
+      return;
+    }
+
     setIsSubmitting(true);
 
     try {
+      if (selectedImageFile && cloudName && uploadPreset) {
+        const uploadedImageUrl = await uploadImageToCloudinary(
+          selectedImageFile,
+          cloudName,
+          uploadPreset,
+        );
+
+        payload.image = normalizeString(uploadedImageUrl);
+        updateField("image", payload.image);
+      }
+
+      if (!payload.image) {
+        throw new Error("Image upload failed. Please try again.");
+      }
+
       const endpoint = mode === "create" ? "/api/events" : `/api/events/${eventId}`;
       const method = mode === "create" ? "POST" : "PUT";
 
@@ -338,55 +407,58 @@ export default function EventForm({ mode, eventId, initialData }: EventFormProps
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-base font-semibold text-slate-900">Event Poster</h2>
-            <p className="text-sm text-slate-600">Upload to Cloudinary and save the secure URL.</p>
+            <p className="text-sm text-slate-600">
+              Select from your device. The image uploads to Cloudinary when you submit.
+            </p>
           </div>
-
-          {uploadPreset ? (
-            <CldUploadWidget uploadPreset={uploadPreset} onSuccess={handleUploadSuccess}>
-              {({ open }) => (
-                <button
-                  type="button"
-                  onClick={() => open?.()}
-                  className="inline-flex items-center gap-2 rounded-lg border border-cyan-200 bg-cyan-50 px-3 py-2 text-sm font-medium text-cyan-700 transition hover:border-cyan-300 hover:bg-cyan-100"
-                >
-                  <ImagePlus className="h-4 w-4" />
-                  Upload Image
-                </button>
-              )}
-            </CldUploadWidget>
-          ) : (
-            <button
-              type="button"
-              disabled
-              className="inline-flex cursor-not-allowed items-center gap-2 rounded-lg border border-slate-200 bg-slate-100 px-3 py-2 text-sm font-medium text-slate-500"
-            >
-              <ImagePlus className="h-4 w-4" />
-              Upload Image
-            </button>
-          )}
         </div>
 
-        {!uploadPreset ? (
+        {!isCloudinaryConfigured ? (
           <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-700">
-            Add <code>NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET</code> in `.env.local` to enable uploads.
+            Add <code>NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME</code> and <code>NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET</code> in `.env.local`.
           </p>
         ) : null}
 
+        <div className="space-y-2">
+          <span className="text-sm font-medium text-slate-700">Image File {mode === "create" ? "*" : ""}</span>
+          <div className="flex items-center gap-3">
+            <label
+              htmlFor="event-image-file"
+              className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-cyan-200 bg-cyan-50 px-3 py-2 text-sm font-medium text-cyan-700 transition hover:border-cyan-300 hover:bg-cyan-100"
+            >
+              <ImagePlus className="h-4 w-4" />
+              Choose Image
+            </label>
+
+            <input
+              id="event-image-file"
+              type="file"
+              accept="image/*"
+              onChange={handleImageSelection}
+              disabled={!isCloudinaryConfigured || isSubmitting}
+              className="sr-only"
+            />
+
+            <span className="text-sm text-slate-600">
+              {selectedImageFile ? selectedImageFile.name : "No file selected"}
+            </span>
+          </div>
+        </div>
+
         <label className="space-y-2">
-          <span className="text-sm font-medium text-slate-700">Image URL *</span>
+          <span className="text-sm font-medium text-slate-700">Stored Image URL *</span>
           <input
-            required
             value={formValues.image}
-            onChange={(event) => updateField("image", event.target.value)}
+            readOnly
             className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none ring-cyan-300 transition focus:border-cyan-500 focus:ring-2"
-            placeholder="https://res.cloudinary.com/..."
+            placeholder="Filled automatically after successful upload"
           />
         </label>
 
-        {formValues.image ? (
+        {previewImageSource ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
-            src={formValues.image}
+            src={previewImageSource}
             alt="Event preview"
             className="h-44 w-full rounded-lg border border-slate-200 object-cover"
           />
