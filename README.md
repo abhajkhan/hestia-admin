@@ -1,47 +1,79 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Hestia Admin
+
+This is the admin dashboard and API backend for **Hestia**, a techno cultural fest. This Next.js application provides a secure and intuitive interface for managing event details, which are then consumed by a separate public-facing website or mobile app.
+
+## Features
+
+-   **Secure Authentication:** Admin access is protected by a username and password.
+-   **Event Management:** A full CRUD (Create, Read, Update, Delete) interface for managing tech fest events.
+-   **Centralized API:** A RESTful API to serve event data to other applications.
+-   **Image Uploads:** Supports uploading event images to Cloudinary.
+-   **Responsive Design:** The admin dashboard is designed to work on various screen sizes.
+
+## Technologies Used
+
+-   **Framework:** [Next.js](https://nextjs.org/) (App Router)
+-   **Database:** [MongoDB](https://www.mongodb.com/) with [Mongoose](https://mongoosejs.com/)
+-   **Authentication:** [NextAuth.js](https://next-auth.js.org/)
+-   **Styling:** [Tailwind CSS](https://tailwindcss.com/)
+-   **Image Handling:** [Cloudinary](https://cloudinary.com/)
+-   **Deployment:** [Vercel](https://vercel.com/)
 
 ## Getting Started
 
-First, run the development server:
+To get the project running locally, follow these steps:
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+1.  **Clone the repository:**
+    ```bash
+    git clone <repository-url>
+    cd hestia-admin
+    ```
+
+2.  **Install dependencies:**
+    ```bash
+    npm install
+    ```
+
+3.  **Set up environment variables:**
+    Create a `.env.local` file in the root of the project and add the required variables (see the Environment Variables section below).
+
+4.  **Run the development server:**
+    ```bash
+    npm run dev
+    ```
 
 Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
-
 ## Environment Variables
 
-Create a `.env.local` file and add these values for image uploads from the admin event form:
+Create a `.env.local` file and add the following variables. These are essential for authentication, database connection, and image uploads.
 
 ```bash
+# NextAuth.js secret for JWT signing
+NEXTAUTH_SECRET=generate_a_secret_string
+
+# MongoDB connection string
+MONGODB_URI=your_mongodb_connection_string
+
+# Admin credentials for dashboard login
+ADMIN_USERNAME=your_admin_username
+ADMIN_PASSWORD=your_admin_password
+
+# Cloudinary credentials for image uploads
 NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME=your_cloud_name
 NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET=your_unsigned_upload_preset
 ```
 
-The upload preset must be configured in Cloudinary to allow unsigned uploads.
+**Note:** The Cloudinary upload preset must be configured to allow unsigned uploads.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## API Documentation
 
-## Learn More
+The API endpoints for managing events are documented in a separate file. This includes details on request/response formats and examples.
 
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+[**View API Documentation (API.md)**](./API.md)
 
 ## Deploy on Vercel
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+The easiest way to deploy this Next.js app is to use the [Vercel Platform](https://vercel.com/new).
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Check out the [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
