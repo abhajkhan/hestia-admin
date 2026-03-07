@@ -21,7 +21,7 @@ export default function LoginForm({ callbackUrl }: LoginFormProps) {
     event.preventDefault();
     setError(null);
     setIsSubmitting(true);
-    console.log("Attempting to sign in with:", { username, password });
+
     const result = await signIn("credentials", {
       username,
       password,
