@@ -1,4 +1,4 @@
-import EventForm from "@/app/admin/_components/event-form";
+import EventForm from "@/app/(admin)/_components/event-form";
 
 export default function CreateEventPage() {
   return (

@@ -179,7 +179,7 @@ export default function EventForm({ mode, eventId, initialData }: EventFormProps
 
     return mode === "create" ? "Create Event" : "Save Changes";
   }, [isSubmitting, mode]);
-  const cancelHref = mode === "edit" && eventId ? `/admin/events/${eventId}` : "/admin/dashboard";
+  const cancelHref = mode === "edit" && eventId ? `/events/${eventId}` : "/dashboard";
 
   const previewImageSource = selectedImagePreviewUrl ?? formValues.image;
 
@@ -314,7 +314,7 @@ export default function EventForm({ mode, eventId, initialData }: EventFormProps
         throw new Error(responseBody?.error ?? "Request failed");
       }
 
-      router.push("/admin/dashboard");
+      router.push("/dashboard");
       router.refresh();
     } catch (requestError) {
       const message = requestError instanceof Error ? requestError.message : "Something went wrong";

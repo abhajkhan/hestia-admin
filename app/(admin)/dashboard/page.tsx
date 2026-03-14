@@ -1,6 +1,6 @@
 import { CalendarDays, Eye, MapPin, PencilLine, PlusCircle } from "lucide-react";
 import Link from "next/link";
-import DeleteEventButton from "@/app/admin/_components/delete-event-button";
+import DeleteEventButton from "@/app/(admin)/_components/delete-event-button";
 import { connectToDatabase } from "@/lib/mongodb";
 import Event from "@/models/Event";
 
@@ -36,7 +36,7 @@ export default async function DashboardPage() {
         </div>
 
         <Link
-          href="/admin/events/create"
+          href="/events/create"
           className="inline-flex items-center gap-2 rounded-lg bg-cyan-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-cyan-500"
         >
           <PlusCircle className="h-4 w-4" />
@@ -90,14 +90,14 @@ export default async function DashboardPage() {
                   <td className="px-4 py-3 text-right">
                     <div className="inline-flex items-center gap-2">
                       <Link
-                        href={`/admin/events/${event.id}`}
+                        href={`/events/${event.id}`}
                         className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:border-slate-400 hover:text-slate-900"
                       >
                         <Eye className="h-3.5 w-3.5" />
                         View
                       </Link>
                       <Link
-                        href={`/admin/events/${event.id}/edit`}
+                        href={`/events/${event.id}/edit`}
                         className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:border-slate-400 hover:text-slate-900"
                       >
                         <PencilLine className="h-3.5 w-3.5" />

@@ -1,6 +1,6 @@
 import mongoose from "mongoose";
 import { notFound } from "next/navigation";
-import EventForm from "@/app/admin/_components/event-form";
+import EventForm from "@/app/(admin)/_components/event-form";
 import { connectToDatabase } from "@/lib/mongodb";
 import Event from "@/models/Event";
 
