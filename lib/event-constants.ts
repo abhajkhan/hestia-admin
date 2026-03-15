@@ -5,6 +5,7 @@ export const EVENT_CATEGORIES = [
   "Workshops",
   "Informals",
   "Culturals",
+  "Hiwaga",
 ] as const;
 
 export type EventCategory = (typeof EVENT_CATEGORIES)[number];
